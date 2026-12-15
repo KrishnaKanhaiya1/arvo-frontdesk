@@ -20,6 +20,16 @@ export function formatIST(isoString: string): string {
   }
 }
 
+export function formatISTCompact(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    const ist = toZonedTime(date, IST_TZ);
+    return `${format(ist, 'dd MMM · HH:mm')} IST`;
+  } catch {
+    return isoString;
+  }
+}
+
 export function formatISTShort(isoString: string): string {
   try {
     const date = new Date(isoString);
@@ -30,19 +40,26 @@ export function formatISTShort(isoString: string): string {
   }
 }
 
+export function formatISTDateOnly(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    const ist = toZonedTime(date, IST_TZ);
+    return format(ist, 'dd MMM yyyy');
+  } catch {
+    return isoString;
+  }
+}
+
 export function formatTimeAgo(isoString: string): string {
   try {
     const d = new Date(isoString);
     const diffMs = Date.now() - d.getTime();
-    // If within 60 seconds (or slight clock skew), display "Just now"
     if (diffMs > -60000 && diffMs < 60000) {
       return 'Just now';
     }
-    // If future by > 1 min (e.g. simulation clock set ahead or test seed), show exact IST timestamp
     if (diffMs <= -60000) {
       return formatISTShort(isoString);
     }
-    // If in the past by > 1 min, format distance (e.g., "5 minutes ago", "2 hours ago")
     return formatDistanceToNow(d, { addSuffix: true });
   } catch {
     return isoString;
@@ -61,13 +78,12 @@ export function formatMinutes(minutes: number): string {
 export function getSLAOverallState(sla: SLAState): 'breached' | 'at-risk' | 'paused' | 'healthy' {
   if (sla.isPaused) return 'paused';
   if (sla.resolution.breached || sla.firstResponse.breached) return 'breached';
-  // At risk if < 20% remaining
   const resRemaining = sla.resolution.remainingBusinessMinutes;
   const resTarget = sla.resolution.targetMinutes;
-  if (!sla.resolution.met && resRemaining < resTarget * 0.2) return 'at-risk';
+  if (!sla.resolution.met && resTarget > 0 && resRemaining < resTarget * 0.2) return 'at-risk';
   const frRemaining = sla.firstResponse.remainingBusinessMinutes;
   const frTarget = sla.firstResponse.targetMinutes;
-  if (!sla.firstResponse.met && frRemaining < frTarget * 0.2) return 'at-risk';
+  if (!sla.firstResponse.met && frTarget > 0 && frRemaining < frTarget * 0.2) return 'at-risk';
   return 'healthy';
 }
 
@@ -75,27 +91,31 @@ export function getSLAColors(state: 'breached' | 'at-risk' | 'paused' | 'healthy
   switch (state) {
     case 'breached':
       return {
-        text: 'text-[#DC2626]',
-        bg: 'bg-[#FEF2F2]',
-        border: 'border-[#FECACA]',
+        text: 'text-[var(--semantic-critical-fg)]',
+        bg: 'bg-[var(--semantic-critical-bg)]',
+        border: 'border-[var(--semantic-critical-border)]',
+        dot: 'bg-[var(--semantic-critical-dot)]',
       };
     case 'at-risk':
       return {
-        text: 'text-[#D97706]',
-        bg: 'bg-[#FFFBEB]',
-        border: 'border-[#FDE68A]',
+        text: 'text-[var(--semantic-warning-fg)]',
+        bg: 'bg-[var(--semantic-warning-bg)]',
+        border: 'border-[var(--semantic-warning-border)]',
+        dot: 'bg-[var(--semantic-warning-dot)]',
       };
     case 'paused':
       return {
-        text: 'text-[#475569]',
-        bg: 'bg-[#F1F5F9]',
-        border: 'border-[#CBD5E1]',
+        text: 'text-[var(--ink-secondary)]',
+        bg: 'bg-[var(--bg-subtle)]',
+        border: 'border-[var(--border-hairline)]',
+        dot: 'bg-[var(--ink-muted)]',
       };
     case 'healthy':
       return {
-        text: 'text-[#059669]',
-        bg: 'bg-[#ECFDF5]',
-        border: 'border-[#A7F3D0]',
+        text: 'text-[var(--semantic-success-fg)]',
+        bg: 'bg-[var(--semantic-success-bg)]',
+        border: 'border-[var(--semantic-success-border)]',
+        dot: 'bg-[var(--semantic-success-dot)]',
       };
   }
 }
@@ -103,45 +123,81 @@ export function getSLAColors(state: 'breached' | 'at-risk' | 'paused' | 'healthy
 export function getPriorityColors(priority: TicketPriority) {
   switch (priority) {
     case TicketPriority.CRITICAL:
-      return 'text-[#DC2626] bg-[#FEF2F2] border-[#FECACA]';
+      return 'text-[var(--semantic-critical-fg)] bg-[var(--semantic-critical-bg)] border-[var(--semantic-critical-border)]';
     case TicketPriority.MEDIUM:
-      return 'text-[#D97706] bg-[#FFFBEB] border-[#FDE68A]';
+      return 'text-[var(--semantic-warning-fg)] bg-[var(--semantic-warning-bg)] border-[var(--semantic-warning-border)]';
     case TicketPriority.LOW:
-      return 'text-[#059669] bg-[#ECFDF5] border-[#A7F3D0]';
+      return 'text-[var(--semantic-success-fg)] bg-[var(--semantic-success-bg)] border-[var(--semantic-success-border)]';
+  }
+}
+
+export function getPriorityLabel(priority: TicketPriority): string {
+  switch (priority) {
+    case TicketPriority.CRITICAL:
+      return 'Critical';
+    case TicketPriority.MEDIUM:
+      return 'Medium';
+    case TicketPriority.LOW:
+      return 'Low';
+  }
+}
+
+export function getPriorityDotColor(priority: TicketPriority): string {
+  switch (priority) {
+    case TicketPriority.CRITICAL:
+      return 'bg-[var(--semantic-critical-dot)]';
+    case TicketPriority.MEDIUM:
+      return 'bg-[var(--semantic-warning-dot)]';
+    case TicketPriority.LOW:
+      return 'bg-[var(--semantic-success-dot)]';
   }
 }
 
 export function getStatusLabel(status: TicketStatus): string {
   switch (status) {
-    case TicketStatus.OPEN: return 'Open';
-    case TicketStatus.ASSIGNED: return 'Assigned';
-    case TicketStatus.WAITING_ON_CUSTOMER: return 'Waiting on Customer';
-    case TicketStatus.RESOLVED: return 'Resolved';
-    case TicketStatus.CLOSED: return 'Closed';
+    case TicketStatus.OPEN:
+      return 'Open';
+    case TicketStatus.ASSIGNED:
+      return 'Assigned';
+    case TicketStatus.WAITING_ON_CUSTOMER:
+      return 'Waiting on Customer';
+    case TicketStatus.RESOLVED:
+      return 'Resolved';
+    case TicketStatus.CLOSED:
+      return 'Closed';
   }
 }
 
 export function getStatusColors(status: TicketStatus) {
   switch (status) {
     case TicketStatus.OPEN:
-      return 'text-[#2563EB] bg-[#EFF6FF] border-[#BFDBFE]';
+      return 'text-[var(--semantic-info-fg)] bg-[var(--semantic-info-bg)] border-[var(--semantic-info-border)]';
     case TicketStatus.ASSIGNED:
-      return 'text-[#059669] bg-[#ECFDF5] border-[#A7F3D0]';
+      return 'text-[var(--semantic-success-fg)] bg-[var(--semantic-success-bg)] border-[var(--semantic-success-border)]';
     case TicketStatus.WAITING_ON_CUSTOMER:
-      return 'text-[#D97706] bg-[#FFFBEB] border-[#FDE68A]';
+      return 'text-[var(--semantic-warning-fg)] bg-[var(--semantic-warning-bg)] border-[var(--semantic-warning-border)]';
     case TicketStatus.RESOLVED:
-      return 'text-[#475569] bg-[#F1F5F9] border-[#CBD5E1]';
+      return 'text-[var(--ink-secondary)] bg-[var(--bg-subtle)] border-[var(--border-hairline)]';
     case TicketStatus.CLOSED:
-      return 'text-[#94A3B8] bg-[#F8FAFC] border-[#E2E8F0]';
+      return 'text-[var(--ink-muted)] bg-[var(--bg-canvas)] border-[var(--border-hairline)]';
   }
 }
 
-// Generate pastel color from string
+// Restrained neutral/ink palette for crisp small avatars
+const AVATAR_SWATCHES = [
+  '#3F3F46',
+  '#52525B',
+  '#475569',
+  '#0F766E',
+  '#B45309',
+  '#4338CA',
+];
+
 export function stringToColor(str: string): string {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     hash = str.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const h = hash % 360;
-  return `hsl(${h}, 60%, 70%)`;
+  const index = Math.abs(hash) % AVATAR_SWATCHES.length;
+  return AVATAR_SWATCHES[index];
 }

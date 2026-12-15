@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft, Home, Compass } from 'lucide-react';
+import { Sun, Moon, ArrowLeft } from 'lucide-react';
 import { usePersona } from '../hooks/usePersona';
 import { useTheme } from '../hooks/useTheme';
+import { BrandMark } from '../components/BrandMark';
 
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
@@ -20,78 +21,63 @@ export const NotFoundPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--surface-subtle)] text-[var(--content)] flex flex-col justify-between p-6 transition-colors font-['Inter',sans-serif]">
-      {/* Top Bar */}
-      <header className="flex items-center justify-between max-w-5xl w-full mx-auto">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex flex-col justify-between p-6">
+      <header className="flex items-center justify-between max-w-4xl w-full mx-auto">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm font-bold text-sm">
-            A
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5 leading-none">
-              <span className="text-[13px] font-bold text-[var(--content)] tracking-tight font-['Archivo',sans-serif]">
-                ARVO
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 font-mono">
-                Frontdesk
-              </span>
-            </div>
-            <span className="text-[10px] text-[var(--muted)] font-mono leading-none mt-1">
-              Enterprise SLA Core
-            </span>
-          </div>
+          <BrandMark size="sm" />
+          <span className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
+            Arvo Frontdesk
+          </span>
         </div>
 
         <button
+          type="button"
           onClick={toggleTheme}
-          className="p-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] text-[var(--muted)] hover:text-[var(--content)] transition-colors cursor-pointer"
-          title="Toggle color theme"
+          className="h-8 w-8 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors flex items-center justify-center cursor-pointer"
+          aria-label="Toggle theme"
         >
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
       </header>
 
-      {/* Main 404 Card */}
-      <main className="flex-1 flex items-center justify-center py-12 px-4">
-        <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 shadow-xl text-center space-y-6">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 shadow-inner">
-            <Compass className="w-8 h-8 stroke-[1.75] animate-pulse" />
-          </div>
-
+      <main className="flex-1 flex items-center justify-center py-12">
+        <div
+          className="max-w-md w-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-8 text-center space-y-5"
+          style={{ boxShadow: 'var(--elevated-shadow)' }}
+        >
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>HTTP 404 · NOT FOUND</span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--content)] font-['Archivo',sans-serif]">
-              Destination Unreachable
+            <span className="inline-block font-mono text-[11px] font-medium text-[var(--ink-muted)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-2 py-0.5 rounded">
+              404 · Not found
+            </span>
+            <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
+              Page not found
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
-              The requested route does not exist or requires authenticated credentials within the Arvo SLA workspace.
+            <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+              The requested path does not exist or requires an authenticated workspace session.
             </p>
           </div>
 
-          <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
             <button
+              type="button"
               onClick={handleReturn}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+              className="h-9 px-4 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[13px] font-medium rounded-md transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Home className="w-4 h-4" />
-              <span>{isAuthenticated ? 'Return to Workspace' : 'Sign In to Workspace'}</span>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{isAuthenticated ? 'Return to Workspace' : 'Sign In'}</span>
             </button>
             <Link
               to="/customer"
-              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[var(--surface-subtle)] hover:bg-[var(--border)] text-[var(--content)] border border-[var(--border)] text-xs font-semibold rounded-xl transition-all"
+              className="h-9 px-4 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] text-[13px] font-medium rounded-md transition-colors inline-flex items-center justify-center"
             >
-              <span>Customer Portal</span>
+              Client Portal
             </Link>
           </div>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="text-center text-[11px] font-mono text-[var(--muted)]">
-        Arvo Frontdesk · Deterministic Multi-Tenant SLA Operations · ISO 27001 Compliant
+      <footer className="text-center text-[11px] font-mono text-[var(--ink-muted)]">
+        Arvo Frontdesk
       </footer>
     </div>
   );

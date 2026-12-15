@@ -1,22 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, 
-  Command, 
-  ArrowRight, 
-  Clock, 
-  RotateCcw, 
-  Sun, 
-  Moon, 
-  User, 
-  HelpCircle, 
-  FileText,
-  X
-} from 'lucide-react';
+import { Search, Clock, RotateCcw, Sun, Moon, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTickets } from '../hooks/useTickets';
 import { usePersona } from '../hooks/usePersona';
 import { useTheme } from '../hooks/useTheme';
-import { TicketPriority } from '../types/contracts';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -38,16 +25,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const { setAgentPersona, isLead } = usePersona();
   const { theme, toggleTheme } = useTheme();
 
-  // Close on Escape, toggle on Cmd+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) onClose();
-        else {
-          // handled by parent or opened
-        }
-      } else if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen) {
         e.preventDefault();
         onClose();
       }
@@ -56,9 +36,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  // Filter items
   const cleanQ = query.trim().toLowerCase();
 
   const ticketMatches = tickets
@@ -69,36 +55,38 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         t.customerName.toLowerCase().includes(cleanQ) ||
         t.customerCompany.toLowerCase().includes(cleanQ)
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   const actionItems = [
-    ...(isLead ? [
-      {
-        id: 'demo-clock',
-        label: 'Open Simulated Time Travel & Clock Popover',
-        category: 'Simulation (Lead Only)',
-        icon: <Clock className="w-4 h-4 text-blue-500" />,
-        run: () => {
-          onClose();
-          onOpenClock();
-        },
-      },
-      {
-        id: 'reset-demo',
-        label: 'Reset Canonical Demo Data (Restore ARV-101 .. ARV-108)',
-        category: 'Simulation (Lead Only)',
-        icon: <RotateCcw className="w-4 h-4 text-purple-500" />,
-        run: () => {
-          onClose();
-          onOpenReset();
-        },
-      },
-    ] : []),
+    ...(isLead
+      ? [
+          {
+            id: 'demo-clock',
+            label: 'Open simulation clock & holidays',
+            category: 'Lead',
+            icon: <Clock className="w-4 h-4" />,
+            run: () => {
+              onClose();
+              onOpenClock();
+            },
+          },
+          {
+            id: 'reset-demo',
+            label: 'Reset canonical demo dataset',
+            category: 'Lead',
+            icon: <RotateCcw className="w-4 h-4" />,
+            run: () => {
+              onClose();
+              onOpenReset();
+            },
+          },
+        ]
+      : []),
     {
       id: 'toggle-theme',
-      label: `Switch Theme to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`,
-      category: 'Preferences',
-      icon: theme === 'dark' ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-500" />,
+      label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`,
+      category: 'Theme',
+      icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />,
       run: () => {
         toggleTheme();
         onClose();
@@ -106,9 +94,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'switch-meera',
-      label: 'Switch Persona to Meera Krishnan (Team Lead)',
+      label: 'Switch persona to Meera Krishnan (Lead)',
       category: 'Persona',
-      icon: <User className="w-4 h-4 text-purple-500" />,
+      icon: <User className="w-4 h-4" />,
       run: async () => {
         await setAgentPersona('agent-meera');
         onClose();
@@ -116,15 +104,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'switch-rahul',
-      label: 'Switch Persona to Rahul Sharma (Agent)',
+      label: 'Switch persona to Rahul Sharma (Agent)',
       category: 'Persona',
-      icon: <User className="w-4 h-4 text-blue-500" />,
+      icon: <User className="w-4 h-4" />,
       run: async () => {
         await setAgentPersona('agent-rahul');
         onClose();
       },
     },
-  ].filter((a) => a.label.toLowerCase().includes(cleanQ) || a.category.toLowerCase().includes(cleanQ));
+    {
+      id: 'switch-priya',
+      label: 'Switch persona to Priya Nair (Agent)',
+      category: 'Persona',
+      icon: <User className="w-4 h-4" />,
+      run: async () => {
+        await setAgentPersona('agent-priya');
+        onClose();
+      },
+    },
+  ].filter(
+    (a) => a.label.toLowerCase().includes(cleanQ) || a.category.toLowerCase().includes(cleanQ)
+  );
 
   const allItems = [
     ...ticketMatches.map((t) => ({
@@ -160,14 +160,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/60 backdrop-blur-sm animate-in fade-in duration-100">
-      <div 
-        className="w-full max-w-xl mx-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl overflow-hidden flex flex-col"
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/50 backdrop-blur-[2px] px-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden flex flex-col"
+        style={{ boxShadow: 'var(--elevated-shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-[var(--border)] gap-3 bg-[var(--surface-subtle)]">
-          <Search className="w-5 h-5 text-[var(--muted)] flex-shrink-0" />
+        <div className="flex items-center px-4 h-12 border-b border-[var(--border-hairline)] gap-3 bg-[var(--bg-surface)]">
+          <Search className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
           <input
             autoFocus
             type="text"
@@ -177,19 +180,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDownNav}
-            placeholder="Type a command or search tickets (e.g. ARV-101, Meera, SLA)..."
-            className="flex-1 bg-transparent text-sm text-[var(--content)] placeholder-[var(--subtle)] focus:outline-none"
+            placeholder="Search tickets or run a command…"
+            className="flex-1 bg-transparent text-[14px] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-mono text-[var(--muted)] bg-[var(--surface)] border border-[var(--border)] rounded">
-            ESC to close
+          <kbd className="px-1.5 py-0.5 text-[11px] font-mono text-[var(--ink-muted)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] rounded">
+            Esc
           </kbd>
         </div>
 
-        {/* Results List */}
-        <div className="max-h-[380px] overflow-y-auto slim-scrollbar p-2 space-y-1">
+        <div className="max-h-[360px] overflow-y-auto slim-scrollbar p-1.5 space-y-0.5">
           {allItems.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--muted)]">
-              No matching tickets or commands found for "{query}"
+            <div className="py-8 text-center text-[13px] text-[var(--ink-muted)]">
+              No matches for "{query}"
             </div>
           ) : (
             allItems.map((item, idx) => {
@@ -197,63 +199,60 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               if (item.type === 'ticket') {
                 const t = item.ticket;
                 return (
-                  <div
+                  <button
                     key={item.id}
+                    type="button"
                     onClick={item.run}
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-xs transition-colors ${
-                      isSelected 
-                        ? 'bg-blue-600 text-white' 
-                        : 'text-[var(--content)] hover:bg-[var(--surface-subtle)]'
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-[13px] transition-colors text-left ${
+                      isSelected
+                        ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    <span className={`font-mono font-bold px-1.5 py-0.5 rounded text-[10px] ${
-                      isSelected ? 'bg-blue-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-[var(--muted)]'
-                    }`}>
+                    <span className="font-mono tabular-nums text-[12px] text-[var(--ink-muted)] shrink-0">
                       {t.ticketKey}
                     </span>
-                    <span className="truncate flex-1 font-medium">{t.subject}</span>
-                    <span className={`font-mono text-[10px] ${isSelected ? 'text-blue-200' : 'text-[var(--muted)]'}`}>
+                    <span className="truncate flex-1 font-medium text-[var(--ink-primary)]">
+                      {t.subject}
+                    </span>
+                    <span className="text-[12px] text-[var(--ink-muted)] shrink-0">
                       {t.customerCompany}
                     </span>
-                  </div>
+                  </button>
                 );
               }
 
               const a = item.action;
               return (
-                <div
+                <button
                   key={item.id}
+                  type="button"
                   onClick={item.run}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-xs transition-colors ${
-                    isSelected 
-                      ? 'bg-blue-600 text-white' 
-                      : 'text-[var(--content)] hover:bg-[var(--surface-subtle)]'
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-[13px] transition-colors text-left ${
+                    isSelected
+                      ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)]'
+                      : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <div className={`p-1 rounded ${isSelected ? 'bg-blue-700 text-white' : 'bg-[var(--surface-subtle)]'}`}>
-                    {a.icon}
-                  </div>
-                  <span className="flex-1 font-medium">{a.label}</span>
-                  <span className={`text-[10px] uppercase font-mono tracking-wider ${
-                    isSelected ? 'text-blue-200' : 'text-[var(--muted)]'
-                  }`}>
+                  <span className="text-[var(--ink-muted)] shrink-0">{a.icon}</span>
+                  <span className="flex-1 font-medium text-[var(--ink-primary)]">{a.label}</span>
+                  <span className="text-[11px] font-mono text-[var(--ink-muted)]">
                     {a.category}
                   </span>
-                </div>
+                </button>
               );
             })
           )}
         </div>
 
-        {/* Footer shortcuts */}
-        <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--surface-subtle)] flex items-center justify-between text-[11px] text-[var(--muted)] font-mono">
+        <div className="px-4 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-mono">
           <div className="flex items-center gap-3">
             <span>↑↓ Navigate</span>
             <span>↵ Select</span>
           </div>
-          <span>ARVO Quick Commands</span>
+          <span>Command Menu</span>
         </div>
       </div>
     </div>

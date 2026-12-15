@@ -1,32 +1,20 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 
 export const WakeUpScreen: React.FC = () => {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F6F7F9] text-[#0F172A]">
-      <div className="flex flex-col items-center max-w-sm text-center px-4">
-        {/* Modern Geometric A Logo */}
-        <div className="w-14 h-14 bg-[#2563EB] rounded-xl flex items-center justify-center shadow-lg mb-6 animate-pulse">
-          <svg className="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="12 2 2 22 22 22" fill="none" />
-            <line x1="7" y1="15" x2="17" y2="15" />
-          </svg>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      <div className="flex flex-col items-center max-w-xs text-center px-4">
+        <div className="mb-5">
+          <BrandMark size="md" />
         </div>
-
-        <h2 className="text-xl font-semibold text-[#0F172A] mb-2 tracking-tight">
+        <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)] mb-1.5">
           Arvo Frontdesk
         </h2>
-        
-        <p className="text-sm text-[#475569] mb-6">
-          Connecting to Arvo Frontdesk workspace...
-        </p>
-
-        {/* Pulse indicator */}
-        <div className="flex items-center space-x-2 text-xs text-[#94A3B8] font-mono">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#2563EB]"></span>
-          </span>
-          <span>Waiting for backend cold-start</span>
+        <div className="flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span>Connecting to workspace…</span>
         </div>
       </div>
     </div>

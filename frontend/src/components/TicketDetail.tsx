@@ -1,18 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { 
-  ChevronDown, 
-  Lock, 
-  User, 
-  AlertCircle, 
-  Check, 
-  Save, 
-  Loader2, 
-  Send, 
-  ShieldCheck, 
-  UserCheck, 
-  Clock, 
-  AlertTriangle 
+import {
+  ChevronDown,
+  Lock,
+  Inbox,
+  Save,
+  Loader2,
+  AlertTriangle,
+  PanelRight,
+  UserCheck,
+  Check,
 } from 'lucide-react';
 import {
   useTicket,
@@ -20,17 +17,20 @@ import {
   useClaimTicket,
   useSendReply,
   useAddNote,
+  useChangeStatus,
 } from '../hooks/useTickets';
 import { usePersona } from '../hooks/usePersona';
 import {
   getStatusColors,
   getPriorityColors,
+  getPriorityLabel,
   getStatusLabel,
   formatIST,
+  formatISTDateOnly,
   formatTimeAgo,
 } from '../lib/utils';
-import { MessageType, TicketStatus, TicketPriority } from '../types/contracts';
-import type { TicketDetail as TicketDetailType, TicketMessage, InternalNote } from '../types/contracts';
+import { MessageType, TicketStatus } from '../types/contracts';
+import type { TicketMessage, InternalNote } from '../types/contracts';
 import { Avatar } from './Avatar';
 import { SLABreakdownPopover } from './SLABreakdownPopover';
 import { PriorityChangeDialog } from './PriorityChangeDialog';
@@ -38,26 +38,31 @@ import { ConflictModal } from './ConflictModal';
 
 interface TicketDetailProps {
   ticketKey: string | null;
+  isInspectorOpen?: boolean;
+  onToggleInspector?: () => void;
 }
 
 type ComposerTab = 'reply' | 'note';
 type ReplyAction = 'send' | 'send_wait' | 'send_resolve';
 
-// Merge messages + notes into a unified timeline
 type TimelineItem =
   | { kind: 'message'; item: TicketMessage }
   | { kind: 'note'; item: InternalNote };
 
 function mergeTimeline(messages: TicketMessage[], notes: InternalNote[]): TimelineItem[] {
   const items: TimelineItem[] = [
-    ...messages.map(m => ({ kind: 'message' as const, item: m })),
-    ...notes.map(n => ({ kind: 'note' as const, item: n })),
+    ...messages.map((m) => ({ kind: 'message' as const, item: m })),
+    ...notes.map((n) => ({ kind: 'note' as const, item: n })),
   ];
   items.sort((a, b) => new Date(a.item.createdAt).getTime() - new Date(b.item.createdAt).getTime());
   return items;
 }
 
-export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
+export const TicketDetail: React.FC<TicketDetailProps> = ({
+  ticketKey,
+  isInspectorOpen,
+  onToggleInspector,
+}) => {
   const qc = useQueryClient();
   const { agentId, agentName } = usePersona();
   const { data: ticket, isLoading, isError } = useTicket(ticketKey);
@@ -65,6 +70,7 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
   const claimTicket = useClaimTicket(ticketKey || '');
   const sendReply = useSendReply(ticketKey || '');
   const addNote = useAddNote(ticketKey || '');
+  const changeStatus = useChangeStatus(ticketKey || '');
 
   const [composerTab, setComposerTab] = useState<ComposerTab>('reply');
   const [replyText, setReplyText] = useState('');
@@ -76,7 +82,6 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
   const timelineRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Restore saved drafts when switching ticket
   useEffect(() => {
     if (ticketKey) {
       const savedReply = localStorage.getItem(`arvo_draft_reply_${ticketKey}`) || '';
@@ -86,7 +91,6 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
     }
   }, [ticketKey]);
 
-  // Handle Draft Auto-save
   const handleReplyChange = (val: string) => {
     setReplyText(val);
     if (ticketKey) {
@@ -109,14 +113,12 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
     }
   };
 
-  // Auto-scroll to bottom when messages load
   useEffect(() => {
     if (timelineRef.current) {
       timelineRef.current.scrollTop = timelineRef.current.scrollHeight;
     }
   }, [ticket?.messages?.length, notes?.length, composerTab]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -127,14 +129,17 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Keyboard shortcuts R/N to switch composer tabs
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      const isTyping = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+      const isTyping =
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable;
       if (isTyping) return;
-      if (e.key === 'r') setComposerTab('reply');
-      if (e.key === 'n') setComposerTab('note');
+      if (e.key === 'r' || e.key === 'R') setComposerTab('reply');
+      if (e.key === 'n' || e.key === 'N') setComposerTab('note');
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -142,13 +147,15 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
 
   if (!ticketKey) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[var(--surface-subtle)] text-[var(--muted)] text-sm transition-colors">
-        <div className="text-center p-6">
-          <div className="w-12 h-12 bg-[var(--surface)] border border-[var(--border)] rounded-full flex items-center justify-center mx-auto mb-3 text-[var(--muted)]">
-            <User className="w-6 h-6" />
+      <div className="flex-1 flex items-center justify-center bg-[var(--bg-surface)] text-[var(--ink-muted)] text-[13px]">
+        <div className="text-center p-6 max-w-xs">
+          <div className="w-10 h-10 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg flex items-center justify-center mx-auto mb-3 text-[var(--ink-muted)]">
+            <Inbox className="w-5 h-5" />
           </div>
-          <p className="font-semibold text-[var(--content)]">Select a ticket to view details</p>
-          <p className="text-xs mt-1 text-[var(--muted)]">Use J / K to navigate tickets in the queue</p>
+          <p className="font-medium text-[var(--ink-primary)]">Select a ticket</p>
+          <p className="text-[12px] mt-1 text-[var(--ink-muted)]">
+            Use J and K keys to move through the queue.
+          </p>
         </div>
       </div>
     );
@@ -156,10 +163,10 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[var(--surface)] text-[var(--muted)]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-          <span className="text-xs font-medium">Loading ticket details…</span>
+      <div className="flex-1 flex items-center justify-center bg-[var(--bg-surface)] text-[var(--ink-muted)]">
+        <div className="flex items-center gap-2 text-[13px]">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span>Loading ticket…</span>
         </div>
       </div>
     );
@@ -167,18 +174,18 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
 
   if (!ticket || isError) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[var(--surface-subtle)] p-6">
-        <div className="max-w-md w-full text-center bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 shadow-sm">
-          <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-500">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-semibold text-[var(--content)] mb-1">Ticket Not Found or Access Restricted</h3>
-          <p className="text-xs text-[var(--muted)] mb-5 leading-relaxed">
-            The requested ticket <strong>{ticketKey}</strong> could not be loaded. It may not exist, or your session does not have authorization to view it.
+      <div className="flex-1 flex items-center justify-center bg-[var(--bg-canvas)] p-6">
+        <div className="max-w-md w-full text-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-8">
+          <h3 className="text-[15px] font-semibold text-[var(--ink-primary)] mb-1">
+            Ticket not found or restricted
+          </h3>
+          <p className="text-[13px] text-[var(--ink-muted)] mb-5 leading-relaxed">
+            Ticket <span className="font-mono">{ticketKey}</span> could not be loaded or is outside
+            your current role permissions.
           </p>
           <a
             href="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-sm"
+            className="inline-flex items-center justify-center h-8 px-3.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] rounded-md text-[13px] font-medium transition-colors"
           >
             Return to Queue
           </a>
@@ -189,13 +196,28 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
 
   const isUnassigned = !ticket.assigneeId;
   const isAssignedToMe = ticket.assigneeId === agentId;
-  const isAssignedToOther = ticket.assigneeId && ticket.assigneeId !== agentId;
-  const isClosed = ticket.status === TicketStatus.RESOLVED || ticket.status === TicketStatus.CLOSED;
+  const isAssignedToOther = Boolean(ticket.assigneeId && ticket.assigneeId !== agentId);
+  const isClosed =
+    ticket.status === TicketStatus.RESOLVED || ticket.status === TicketStatus.CLOSED;
 
   const handleClaim = () => {
     if (!agentId) return;
     claimTicket.mutate(
       { agentId, version: ticket.version },
+      {
+        onError: (err: any) => {
+          if (err?.status === 409 || err?.code === 'VERSION_MISMATCH' || err?.code === 'CONFLICT') {
+            setShowConflictModal(true);
+          }
+        },
+      }
+    );
+  };
+
+  const handleResolveTicket = () => {
+    if (!agentId) return;
+    changeStatus.mutate(
+      { agentId, newStatus: TicketStatus.RESOLVED, version: ticket.version },
       {
         onError: (err: any) => {
           if (err?.status === 409 || err?.code === 'VERSION_MISMATCH' || err?.code === 'CONFLICT') {
@@ -238,7 +260,7 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
           setShowReplyDropdown(false);
         },
         onError: (err: any) => {
-          if (err?.status === 409 || err?.code === 'VERSION_MISMATCH') {
+          if (err?.status === 409 || err?.code === 'VERSION_MISMATCH' || err?.code === 'CONFLICT') {
             setShowConflictModal(true);
           }
         },
@@ -262,90 +284,140 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
   const timeline = mergeTimeline(ticket.messages, notes);
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[var(--surface)] transition-colors">
-      {/* ── Ticket Header ── */}
-      <div className="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface)] flex-shrink-0 flex items-center justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-xs font-bold text-[var(--content)] bg-[var(--surface-subtle)] px-2 py-0.5 rounded border border-[var(--border)]">
-              {ticket.ticketKey}
-            </span>
-            <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${getStatusColors(ticket.status)}`}>
-              {getStatusLabel(ticket.status)}
-            </span>
-            <button
-              onClick={() => setShowPriorityDialog(true)}
-              className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border cursor-pointer hover:opacity-80 transition-opacity ${getPriorityColors(ticket.priority)}`}
-              title="Click to modify priority (recalculates SLA while preserving elapsed time)"
-            >
-              {ticket.priority} ✎
-            </button>
-            {ticket.hasInternalNotes && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded">
-                <Lock className="w-3 h-3" /> {notes.length} Team Notes
+    <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-[var(--bg-surface)]">
+      {/* Clean Sticky Ticket Header */}
+      <header className="px-6 py-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+        {/* Top meta line */}
+        <div className="flex items-center gap-2 flex-wrap mb-2">
+          <span className="font-mono tabular-nums text-[12px] font-medium text-[var(--ink-secondary)]">
+            {ticket.ticketKey}
+          </span>
+          <span className="text-[var(--ink-muted)]">·</span>
+          <span
+            className={`text-[12px] font-medium px-2 py-0.5 rounded-md border ${getStatusColors(
+              ticket.status
+            )}`}
+          >
+            {getStatusLabel(ticket.status)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowPriorityDialog(true)}
+            className={`text-[12px] font-medium px-2 py-0.5 rounded-md border cursor-pointer hover:opacity-80 transition-opacity ${getPriorityColors(
+              ticket.priority
+            )}`}
+          >
+            {getPriorityLabel(ticket.priority)}
+          </button>
+          <SLABreakdownPopover sla={ticket.sla} />
+        </div>
+
+        {/* Subject + Single Contextual Action + Inspector Toggle */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[17px] font-semibold tracking-[-0.015em] leading-[1.35] text-[var(--ink-primary)] line-clamp-2 break-words">
+              {ticket.subject}
+            </h1>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)] flex-wrap">
+              <span className="font-medium text-[var(--ink-secondary)]">{ticket.customerName}</span>
+              <span>·</span>
+              <span>{ticket.customerCompany}</span>
+              <span>·</span>
+              <span className="font-mono tabular-nums">
+                Opened {formatISTDateOnly(ticket.createdAt)}
               </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isUnassigned && !isClosed && (
+              <button
+                type="button"
+                onClick={handleClaim}
+                disabled={claimTicket.isPending}
+                className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[13px] font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>{claimTicket.isPending ? 'Claiming…' : 'Claim Ticket'}</span>
+              </button>
+            )}
+
+            {isAssignedToMe && !isClosed && (
+              <button
+                type="button"
+                onClick={handleResolveTicket}
+                disabled={changeStatus.isPending}
+                className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[13px] font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{changeStatus.isPending ? 'Resolving…' : 'Resolve'}</span>
+              </button>
+            )}
+
+            {isAssignedToOther && !isClosed && (
+              <>
+                <span className="h-8 px-2.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--ink-secondary)] inline-flex items-center whitespace-nowrap">
+                  Assigned to {ticket.assigneeName?.split(' ')[0]}
+                </span>
+                {composerTab === 'note' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTakeoverModal(true)}
+                    disabled={claimTicket.isPending}
+                    className="h-8 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Take Over
+                  </button>
+                )}
+              </>
+            )}
+
+            {onToggleInspector && (
+              <button
+                type="button"
+                onClick={onToggleInspector}
+                className={`h-8 px-2.5 rounded-md border text-[12px] font-medium transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  isInspectorOpen
+                    ? 'border-[var(--border-strong)] bg-[var(--bg-selected)] text-[var(--ink-primary)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                }`}
+                aria-expanded={isInspectorOpen}
+                aria-label="Toggle ticket inspector"
+              >
+                <PanelRight className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Inspector</span>
+              </button>
             )}
           </div>
-          <h2 className="text-base font-bold text-[var(--content)] truncate leading-snug font-['Archivo',sans-serif]">
-            {ticket.subject}
-          </h2>
-          <div className="flex items-center gap-2 text-xs text-[var(--muted)] mt-0.5">
-            <span className="font-semibold text-[var(--content)]">{ticket.customerName}</span>
-            <span>·</span>
-            <span>{ticket.customerCompany}</span>
-            <span>·</span>
-            <span className="font-mono text-[11px]">{formatIST(ticket.createdAt)}</span>
-          </div>
         </div>
+      </header>
 
-        {/* Claim / Take Over Controls in Header */}
-        <div className="flex items-center gap-2 shrink-0">
-          {isUnassigned && !isClosed && (
-            <button
-              onClick={handleClaim}
-              disabled={claimTicket.isPending}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm cursor-pointer"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>{claimTicket.isPending ? 'Claiming…' : 'Claim Ticket'}</span>
-            </button>
-          )}
-
-          {isAssignedToOther && !isClosed && (
-            <button
-              onClick={() => setShowTakeoverModal(true)}
-              disabled={claimTicket.isPending}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-lg transition-all cursor-pointer"
-              title={`Currently owned by ${ticket.assigneeName}. Click to reassign to yourself.`}
-            >
-              <span>Take Over Ticket</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── Timeline (Conversation & Internal Notes) ── */}
-      <div ref={timelineRef} className="flex-1 overflow-y-auto slim-scrollbar px-5 py-4 space-y-3.5 bg-[var(--surface-subtle)]/40">
-        {timeline.map(entry => {
+      {/* Editorial Conversation Stream */}
+      <div
+        ref={timelineRef}
+        className="flex-1 overflow-y-auto slim-scrollbar px-6 py-5 space-y-4 bg-[var(--bg-surface)]"
+      >
+        {timeline.map((entry) => {
           if (entry.kind === 'note') {
             const note = entry.item;
             return (
-              <div 
-                key={note.id} 
-                className="bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/40 rounded-xl p-3.5 shadow-xs"
+              <div
+                key={note.id}
+                className="rounded-lg bg-[var(--internal-note-bg)] border border-[var(--internal-note-border)] border-l-[3px] border-l-[var(--internal-note-accent)] p-4"
               >
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-5 h-5 rounded-full bg-amber-500 text-slate-950 font-bold text-[10px] flex items-center justify-center">
-                    <Lock className="w-3 h-3 stroke-[2.5]" />
-                  </div>
-                  <span className="text-[11px] font-bold tracking-wider text-amber-800 dark:text-amber-200 uppercase font-mono">
-                    Confidential Internal Note · Staff Only (INC-0304)
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <Lock className="w-[13px] h-[13px] text-[var(--semantic-warning-fg)] shrink-0" />
+                  <span className="text-[12px] font-medium text-[var(--semantic-warning-fg)]">
+                    Internal Note · Hidden from customer
                   </span>
-                  <span className="ml-auto font-mono text-[11px] text-amber-700/80 dark:text-amber-300/80" title={formatIST(note.createdAt)}>
+                  <span
+                    className="ml-auto font-mono tabular-nums text-[12px] text-[var(--ink-muted)]"
+                    title={formatIST(note.createdAt)}
+                  >
                     {note.authorName} · {formatTimeAgo(note.createdAt)}
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100 whitespace-pre-wrap leading-relaxed pl-7">
+                <p className="text-[14px] leading-[1.6] text-[var(--ink-primary)] whitespace-pre-wrap">
                   {note.content}
                 </p>
               </div>
@@ -356,52 +428,63 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
 
           if (msg.type === MessageType.SYSTEM) {
             return (
-              <div key={msg.id} className="flex items-center justify-center my-2">
-                <span className="text-[11px] font-semibold text-[var(--content)] bg-[var(--surface)] border border-[var(--border)] shadow-xs rounded-full px-3 py-1 font-mono">
-                  {msg.content}
+              <div key={msg.id} className="flex items-center gap-3 my-2">
+                <div className="flex-1 h-px bg-[var(--border-hairline)]" />
+                <span className="text-[12px] font-mono tabular-nums text-[var(--ink-muted)] shrink-0">
+                  {msg.content} · {formatIST(msg.createdAt)}
                 </span>
+                <div className="flex-1 h-px bg-[var(--border-hairline)]" />
               </div>
             );
           }
 
           if (msg.type === MessageType.CUSTOMER) {
             return (
-              <div 
-                key={msg.id} 
-                className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3.5 shadow-xs"
+              <div
+                key={msg.id}
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4"
               >
                 <div className="flex items-center gap-2 mb-2">
                   <Avatar name={msg.senderName} size="sm" />
-                  <span className="text-xs font-bold text-[var(--content)]">{msg.senderName}</span>
-                  <span className="text-[10px] text-[var(--muted)] font-mono">· Client Request</span>
-                  <span className="ml-auto font-mono text-[11px] text-[var(--muted)]" title={formatIST(msg.createdAt)}>
+                  <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                    {msg.senderName}
+                  </span>
+                  <span className="text-[12px] text-[var(--ink-muted)]">Customer</span>
+                  <span
+                    className="ml-auto font-mono tabular-nums text-[12px] text-[var(--ink-muted)]"
+                    title={formatIST(msg.createdAt)}
+                  >
                     {formatTimeAgo(msg.createdAt)}
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--content)] whitespace-pre-wrap leading-relaxed pl-8">
+                <p className="text-[14px] leading-[1.6] text-[var(--ink-primary)] whitespace-pre-wrap">
                   {msg.content}
                 </p>
               </div>
             );
           }
 
-          // AGENT_PUBLIC
           return (
-            <div 
-              key={msg.id} 
-              className="bg-[var(--surface)] border border-blue-500/30 border-l-4 border-l-blue-600 rounded-xl p-3.5 shadow-xs"
+            <div
+              key={msg.id}
+              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
             >
               <div className="flex items-center gap-2 mb-2">
                 <Avatar name={msg.senderName} size="sm" />
-                <span className="text-xs font-bold text-[var(--content)]">{msg.senderName}</span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                  <Check className="w-2.5 h-2.5" /> Sent to Customer
+                <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                  {msg.senderName}
                 </span>
-                <span className="ml-auto font-mono text-[11px] text-[var(--muted)]" title={formatIST(msg.createdAt)}>
+                <span className="text-[11px] font-medium text-[var(--ink-secondary)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-1.5 py-0.5 rounded">
+                  Agent
+                </span>
+                <span
+                  className="ml-auto font-mono tabular-nums text-[12px] text-[var(--ink-muted)]"
+                  title={formatIST(msg.createdAt)}
+                >
                   {formatTimeAgo(msg.createdAt)}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[var(--content)] whitespace-pre-wrap leading-relaxed pl-8">
+              <p className="text-[14px] leading-[1.6] text-[var(--ink-primary)] whitespace-pre-wrap">
                 {msg.content}
               </p>
             </div>
@@ -409,61 +492,77 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
         })}
       </div>
 
-      {/* ── Composer ── */}
+      {/* Dual-Mode Anti-Leak Composer (INC-0304) */}
       {!isClosed && (
-        <div className="flex-shrink-0 border-t border-[var(--border)] bg-[var(--surface)]">
-          {/* Tabs */}
-          <div className="flex border-b border-[var(--border)] bg-[var(--surface-subtle)]">
-            <button
-              onClick={() => setComposerTab('reply')}
-              className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-                composerTab === 'reply'
-                  ? 'border-blue-600 text-blue-600 bg-[var(--surface)]'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--content)]'
-              }`}
-            >
-              Public Reply <span className="font-mono text-[10px] opacity-60">(R)</span>
-            </button>
-            <button
-              onClick={() => setComposerTab('note')}
-              className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
-                composerTab === 'note'
-                  ? 'border-amber-500 text-amber-600 dark:text-amber-400 bg-[var(--surface)]'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--content)]'
-              }`}
-            >
-              Internal Note <span className="font-mono text-[10px] opacity-60">(N)</span>
-            </button>
+        <div
+          className={`shrink-0 border-t transition-colors ${
+            composerTab === 'note'
+              ? 'bg-[var(--internal-note-bg)] border-[var(--internal-note-border)]'
+              : 'bg-[var(--bg-surface)] border-[var(--border-hairline)]'
+          }`}
+        >
+          {/* Segmented Mode Toggle Header */}
+          <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+              <button
+                type="button"
+                onClick={() => setComposerTab('reply')}
+                className={`px-3 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
+                  composerTab === 'reply'
+                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-2xs'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                Public Reply <span className="font-mono text-[11px] opacity-60 ml-1">(R)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setComposerTab('note')}
+                className={`px-3 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  composerTab === 'note'
+                    ? 'bg-[var(--bg-surface)] text-[var(--semantic-warning-fg)] shadow-2xs'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Lock className="w-3 h-3" />
+                <span>
+                  Internal Note <span className="font-mono text-[11px] opacity-60 ml-0.5">(N)</span>
+                </span>
+              </button>
+            </div>
+
+            {composerTab === 'note' && (
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--semantic-warning-fg)]">
+                <Lock className="w-3 h-3" />
+                <span>Visible to Arvo staff only</span>
+              </span>
+            )}
           </div>
 
           {composerTab === 'reply' ? (
-            <div className="p-3.5 bg-[var(--surface)]">
-              {/* If not assigned to current agent, show clear disabled overlay banner */}
+            <div className="px-4 pb-4">
               {!isAssignedToMe ? (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-center flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200 text-left">
-                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span>
-                      {isUnassigned ? (
-                        <><strong>Ticket is unassigned.</strong> Claim ownership to compose and send public replies to the customer.</>
-                      ) : (
-                        <><strong>Assigned to {ticket.assigneeName}.</strong> Take over this ticket to send public customer replies.</>
-                      )}
-                    </span>
-                  </div>
+                <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
+                    {isUnassigned
+                      ? 'This ticket is unassigned — claim it to reply to the customer, or switch to Internal Note.'
+                      : `Owned by ${ticket.assigneeName} — take over this ticket to reply to the customer, or switch to Internal Note.`}
+                  </p>
                   {isUnassigned ? (
                     <button
+                      type="button"
                       onClick={handleClaim}
                       disabled={claimTicket.isPending}
-                      className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm shrink-0 cursor-pointer"
+                      className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[13px] font-medium transition-colors shrink-0 cursor-pointer"
                     >
                       {claimTicket.isPending ? 'Claiming…' : 'Claim Ticket'}
                     </button>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => setShowTakeoverModal(true)}
                       disabled={claimTicket.isPending}
-                      className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm shrink-0 cursor-pointer"
+                      className="h-8 px-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors shrink-0 cursor-pointer"
                     >
                       {claimTicket.isPending ? 'Taking Over…' : 'Take Over Ticket'}
                     </button>
@@ -473,87 +572,101 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
                 <>
                   <textarea
                     value={replyText}
-                    onChange={e => handleReplyChange(e.target.value)}
-                    placeholder="Write a clear, professional reply to the customer…"
+                    onChange={(e) => handleReplyChange(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && replyText.trim()) {
+                        e.preventDefault();
+                        handleSendReply('send');
+                      }
+                    }}
+                    placeholder="Write a reply to the customer…"
                     rows={3}
-                    className="w-full text-xs sm:text-sm border border-[var(--border)] rounded-xl px-3.5 py-2.5 bg-[var(--surface-subtle)] text-[var(--content)] placeholder-[var(--muted)] resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-xs"
+                    className="w-full text-[14px] leading-[1.6] border border-[var(--border-hairline)] rounded-lg px-3.5 py-2.5 bg-[var(--bg-canvas)] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] resize-none focus:outline-none focus:border-[var(--border-strong)] transition-colors"
                   />
                   <div className="flex items-center justify-between mt-2.5">
                     <div>
                       {replyText.trim() && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                        <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[var(--ink-muted)]">
                           <Save className="w-3 h-3" /> Draft saved
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="relative" ref={dropdownRef}>
-                        <div className="flex">
+                    <div className="relative" ref={dropdownRef}>
+                      <div className="inline-flex rounded-md overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => handleSendReply('send')}
+                          disabled={!replyText.trim() || sendReply.isPending}
+                          className="h-8 px-3.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 text-[var(--accent-primary-fg)] text-[13px] font-medium transition-colors cursor-pointer"
+                        >
+                          {sendReply.isPending ? 'Sending…' : 'Send Reply'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowReplyDropdown((s) => !s)}
+                          disabled={!replyText.trim() || sendReply.isPending}
+                          className="h-8 px-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 text-[var(--accent-primary-fg)] border-l border-white/15 dark:border-black/15 transition-colors cursor-pointer"
+                          aria-label="More send options"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {showReplyDropdown && (
+                        <div
+                          className="absolute right-0 bottom-full mb-1.5 w-60 bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-1 z-20"
+                          style={{ boxShadow: 'var(--popover-shadow)' }}
+                        >
                           <button
-                            onClick={() => handleSendReply('send')}
-                            disabled={!replyText.trim() || sendReply.isPending}
-                            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold rounded-l-xl transition-all shadow-sm cursor-pointer"
+                            type="button"
+                            onClick={() => handleSendReply('send_wait')}
+                            className="w-full text-left px-3 py-2 text-[13px] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] rounded-md cursor-pointer"
                           >
-                            {sendReply.isPending ? 'Sending…' : 'Send to Customer'}
+                            Send &amp; mark Waiting on Customer
                           </button>
                           <button
-                            onClick={() => setShowReplyDropdown(s => !s)}
-                            disabled={!replyText.trim() || sendReply.isPending}
-                            className="px-2 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-r-xl border-l border-blue-500 transition-all cursor-pointer"
-                            title="Additional send options"
+                            type="button"
+                            onClick={() => handleSendReply('send_resolve')}
+                            className="w-full text-left px-3 py-2 text-[13px] text-[var(--semantic-success-fg)] hover:bg-[var(--semantic-success-bg)] rounded-md cursor-pointer mt-0.5"
                           >
-                            <ChevronDown className="w-3.5 h-3.5" />
+                            Send &amp; mark Resolved
                           </button>
                         </div>
-                        {showReplyDropdown && (
-                          <div className="absolute right-0 bottom-full mb-1.5 w-64 bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-2xl p-1 z-20 animate-in fade-in zoom-in-95 duration-100">
-                            <button
-                              onClick={() => handleSendReply('send_wait')}
-                              className="w-full text-left px-3 py-2 text-xs text-[var(--content)] hover:bg-[var(--surface-subtle)] rounded-lg font-medium cursor-pointer"
-                            >
-                              Send &amp; Mark <strong>Waiting on Customer</strong>
-                            </button>
-                            <button
-                              onClick={() => handleSendReply('send_resolve')}
-                              className="w-full text-left px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-lg font-medium cursor-pointer border-t border-[var(--border)] mt-0.5"
-                            >
-                              Send &amp; Mark <strong>Resolved</strong>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
                 </>
               )}
             </div>
           ) : (
-            <div className="p-3.5 bg-amber-500/5 dark:bg-amber-950/20 border-t border-amber-500/30">
-              <div className="flex items-center gap-2 mb-2 text-xs font-bold text-amber-800 dark:text-amber-200">
-                <Lock className="w-3.5 h-3.5 text-amber-500" />
-                <span>Internal Team Note · 100% physically excluded from customer views (INC-0304)</span>
-              </div>
+            <div className="px-4 pb-4">
               <textarea
                 value={noteText}
-                onChange={e => handleNoteChange(e.target.value)}
-                placeholder="Log internal technical root cause, reproduction steps, or handover notes…"
+                onChange={(e) => handleNoteChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && noteText.trim()) {
+                    e.preventDefault();
+                    handleAddNote();
+                  }
+                }}
+                placeholder="Write an internal note for Arvo staff only…"
                 rows={3}
-                className="w-full text-xs sm:text-sm border border-amber-500/40 rounded-xl px-3.5 py-2.5 bg-[var(--surface)] text-[var(--content)] placeholder-[var(--muted)] resize-none focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all shadow-xs"
+                className="w-full text-[14px] leading-[1.6] border border-[var(--internal-note-border)] rounded-lg px-3.5 py-2.5 bg-[var(--bg-surface)] text-[var(--ink-primary)] placeholder-[var(--ink-muted)] resize-none focus:outline-none focus:border-[var(--internal-note-accent)] transition-colors"
               />
               <div className="flex items-center justify-between mt-2.5">
                 <div>
                   {noteText.trim() && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-mono text-[var(--ink-muted)]">
                       <Save className="w-3 h-3" /> Draft saved
                     </span>
                   )}
                 </div>
                 <button
+                  type="button"
                   onClick={handleAddNote}
                   disabled={!noteText.trim() || addNote.isPending}
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-amber-600 dark:hover:bg-amber-700 text-white text-xs font-bold rounded-xl disabled:opacity-40 transition-all shadow-sm cursor-pointer"
+                  className="h-8 px-3.5 bg-[var(--internal-note-accent)] hover:opacity-90 text-white text-[13px] font-medium rounded-md disabled:opacity-55 transition-opacity cursor-pointer"
                 >
-                  {addNote.isPending ? 'Saving…' : 'Save Internal Note'}
+                  {addNote.isPending ? 'Adding…' : 'Add Internal Note'}
                 </button>
               </div>
             </div>
@@ -561,48 +674,54 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
         </div>
       )}
 
+      {/* Takeover Confirmation Modal (INC-0291) */}
       {showTakeoverModal && ticket && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+          onClick={() => setShowTakeoverModal(false)}
+        >
+          <div
+            className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl max-w-md w-full p-6 space-y-4"
+            style={{ boxShadow: 'var(--elevated-shadow)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-[var(--semantic-warning-bg)] border border-[var(--semantic-warning-border)] flex items-center justify-center text-[var(--semantic-warning-fg)] shrink-0">
+                <AlertTriangle className="w-4 h-4" />
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--content)]">
-                  Confirm Ticket Takeover
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
+                  Take over ticket ownership?
                 </h3>
-                <p className="text-xs text-[var(--muted)] font-mono">
+                <p className="text-[12px] text-[var(--ink-muted)] font-mono truncate mt-0.5">
                   {ticket.ticketKey} · {ticket.subject}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-[var(--content)] leading-relaxed">
+            <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
               This ticket is currently assigned to{' '}
-              <strong className="text-amber-600 dark:text-amber-400">
-                {ticket.assigneeName || 'another specialist'}
-              </strong>
-              . Are you sure you want to take over ownership?
+              <span className="font-medium text-[var(--ink-primary)]">
+                {ticket.assigneeName || 'another agent'}
+              </span>
+              . Taking over reassigns ownership to{' '}
+              <span className="font-medium text-[var(--ink-primary)]">{agentName || 'you'}</span>,
+              increments the CAS version guard, and records an immutable audit event.
             </p>
 
-            <div className="p-3 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[11px] text-[var(--muted)] space-y-1">
-              <div>• Reassigns ticket ownership to <strong>{agentName || 'you'}</strong>.</div>
-              <div>• Increments CAS version to prevent concurrent collisions.</div>
-              <div>• Appends an immutable audit event to the ticket log.</div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
               <button
+                type="button"
                 onClick={() => setShowTakeoverModal(false)}
-                className="px-3.5 py-1.5 border border-[var(--border)] rounded-lg text-xs font-semibold hover:bg-[var(--surface-subtle)] text-[var(--content)] transition-colors cursor-pointer"
+                className="h-9 px-3.5 border border-[var(--border-hairline)] rounded-md text-[13px] font-medium hover:bg-[var(--bg-subtle)] text-[var(--ink-secondary)] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleTakeOver}
                 disabled={claimTicket.isPending}
-                className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                className="h-9 px-3.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] rounded-md text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
                 {claimTicket.isPending ? 'Reassigning…' : 'Confirm Takeover'}
               </button>
@@ -612,10 +731,7 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
       )}
 
       {showPriorityDialog && (
-        <PriorityChangeDialog
-          ticket={ticket}
-          onClose={() => setShowPriorityDialog(false)}
-        />
+        <PriorityChangeDialog ticket={ticket} onClose={() => setShowPriorityDialog(false)} />
       )}
 
       <ConflictModal
@@ -627,6 +743,7 @@ export const TicketDetail: React.FC<TicketDetailProps> = ({ ticketKey }) => {
         }}
         onDiscard={() => {
           setReplyText('');
+          if (ticketKey) localStorage.removeItem(`arvo_draft_reply_${ticketKey}`);
           setShowConflictModal(false);
         }}
         ticketKey={ticket.ticketKey}

@@ -6,8 +6,9 @@ import { LoginPage } from './pages/LoginPage';
 import { AgentWorkspace } from './pages/AgentWorkspace';
 import { CustomerView } from './components/CustomerView';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { ThemeProvider } from './hooks/useTheme';
+import { ThemeProvider, useTheme } from './hooks/useTheme';
 import { usePersona } from './hooks/usePersona';
+import { Toaster } from 'sonner';
 
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, isLoadingSession, role } = usePersona();
@@ -115,8 +116,29 @@ const AppContent: React.FC = () => {
 const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <AppContent />
+      <ThemedShell />
     </ThemeProvider>
+  );
+};
+
+const ThemedShell: React.FC = () => {
+  const { theme } = useTheme();
+  return (
+    <>
+      <AppContent />
+      <Toaster
+        position="bottom-right"
+        theme={theme}
+        toastOptions={{
+          style: {
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border-hairline)',
+            color: 'var(--ink-primary)',
+            boxShadow: 'var(--popover-shadow)',
+          },
+        }}
+      />
+    </>
   );
 };
 

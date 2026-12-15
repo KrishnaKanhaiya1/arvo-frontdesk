@@ -8,13 +8,8 @@ import {
   CheckCircle2,
   RotateCcw,
   HelpCircle,
-  Flame,
-  ArrowUp,
-  ArrowDown,
-  Layers,
-  X
 } from 'lucide-react';
-import { useResetDemo } from '../hooks/useTickets';
+import { useDashboard, useResetDemo } from '../hooks/useTickets';
 import { usePersona } from '../hooks/usePersona';
 import { TicketStatus, TicketPriority } from '../types/contracts';
 import { getSLAOverallState } from '../lib/utils';
@@ -41,6 +36,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
   onOpenResetModal,
 }) => {
   const { agentId, isLead } = usePersona();
+  const { data: stats } = useDashboard();
   const resetDemo = useResetDemo();
 
   const activeTickets = tickets.filter(
@@ -51,7 +47,6 @@ export const LeftRail: React.FC<LeftRailProps> = ({
     all: activeTickets.length,
     mine: activeTickets.filter((t) => t.assigneeId === agentId).length,
     unassigned: activeTickets.filter((t) => !t.assigneeId).length,
-    // Consistent with active breached telemetry (excludes archived closed tickets)
     breached: activeTickets.filter((t) => getSLAOverallState(t.sla) === 'breached').length,
     waiting: activeTickets.filter((t) => t.status === TicketStatus.WAITING_ON_CUSTOMER).length,
     resolved: tickets.filter(
@@ -60,33 +55,73 @@ export const LeftRail: React.FC<LeftRailProps> = ({
   };
 
   const priorityCounts = {
-    [TicketPriority.CRITICAL]: activeTickets.filter(t => t.priority === TicketPriority.CRITICAL).length,
-    [TicketPriority.MEDIUM]: activeTickets.filter(t => t.priority === TicketPriority.MEDIUM).length,
-    [TicketPriority.LOW]: activeTickets.filter(t => t.priority === TicketPriority.LOW).length,
+    [TicketPriority.CRITICAL]: activeTickets.filter((t) => t.priority === TicketPriority.CRITICAL).length,
+    [TicketPriority.MEDIUM]: activeTickets.filter((t) => t.priority === TicketPriority.MEDIUM).length,
+    [TicketPriority.LOW]: activeTickets.filter((t) => t.priority === TicketPriority.LOW).length,
   };
+
+  const slaPercent = stats ? Math.round(stats.slaCompliancePercent) : 100;
+  const complianceFillClass =
+    slaPercent >= 90
+      ? 'bg-[var(--semantic-success-dot)]'
+      : slaPercent >= 75
+      ? 'bg-[var(--semantic-warning-dot)]'
+      : 'bg-[var(--semantic-critical-dot)]';
 
   const queues: { key: QueueFilter; label: string; count: number; icon: React.ElementType }[] = [
     { key: 'all', label: 'All Active', count: counts.all, icon: Inbox },
     { key: 'mine', label: 'My Tickets', count: counts.mine, icon: UserCheck },
     { key: 'unassigned', label: 'Unassigned', count: counts.unassigned, icon: UserX },
-    { key: 'breached', label: 'Breached SLA', count: counts.breached, icon: AlertOctagon },
+    { key: 'breached', label: 'Breached', count: counts.breached, icon: AlertOctagon },
     { key: 'waiting', label: 'Waiting on Customer', count: counts.waiting, icon: Clock },
     { key: 'resolved', label: 'Resolved & Closed', count: counts.resolved, icon: CheckCircle2 },
   ];
 
   const priorities = [
-    { value: TicketPriority.CRITICAL, label: 'Critical', count: priorityCounts[TicketPriority.CRITICAL], dot: 'bg-red-500', icon: Flame },
-    { value: TicketPriority.MEDIUM, label: 'Medium', count: priorityCounts[TicketPriority.MEDIUM], dot: 'bg-amber-500', icon: ArrowUp },
-    { value: TicketPriority.LOW, label: 'Low', count: priorityCounts[TicketPriority.LOW], dot: 'bg-emerald-500', icon: ArrowDown },
+    {
+      value: TicketPriority.CRITICAL,
+      label: 'Critical',
+      count: priorityCounts[TicketPriority.CRITICAL],
+      dot: 'bg-[var(--semantic-critical-dot)]',
+    },
+    {
+      value: TicketPriority.MEDIUM,
+      label: 'Medium',
+      count: priorityCounts[TicketPriority.MEDIUM],
+      dot: 'bg-[var(--semantic-warning-dot)]',
+    },
+    {
+      value: TicketPriority.LOW,
+      label: 'Low',
+      count: priorityCounts[TicketPriority.LOW],
+      dot: 'bg-[var(--semantic-success-dot)]',
+    },
   ];
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col bg-[var(--surface-subtle)] border-r border-[var(--border)] overflow-y-auto select-none transition-colors">
+    <aside className="w-[208px] shrink-0 flex flex-col bg-[var(--bg-canvas)] border-r border-[var(--border-hairline)] overflow-y-auto select-none">
+      {/* Compact SLA Health Micro-Card */}
+      <div className="px-3 pt-3 pb-2">
+        <div className="px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--ink-secondary)]">SLA Compliance</span>
+            <span className="font-mono tabular-nums font-medium text-[var(--ink-primary)]">
+              {stats ? `${slaPercent}%` : '—'}
+            </span>
+          </div>
+          <div className="w-full h-[3px] rounded-full bg-[var(--bg-subtle)] overflow-hidden mt-2">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${complianceFillClass}`}
+              style={{ width: `${stats ? slaPercent : 0}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Queues Section */}
-      <div className="p-3">
-        <div className="flex items-center gap-1.5 px-2 mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] font-mono">
-          <Layers className="w-3 h-3" />
-          <span>Operational Queues</span>
+      <div className="px-2.5 py-2">
+        <div className="px-2 mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+          Queues
         </div>
         <nav className="flex flex-col gap-0.5">
           {queues.map(({ key, label, count, icon: Icon }) => {
@@ -96,35 +131,25 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                 key={key}
                 type="button"
                 onClick={() => onQueueChange(key)}
-                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
+                className={`h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors flex items-center justify-between gap-2 text-left cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--surface)] text-blue-600 dark:text-blue-400 shadow-xs font-semibold border border-[var(--border)]'
-                    : 'text-[var(--content)] hover:bg-[var(--surface)]/60'
+                    ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex items-center gap-2 min-w-0">
                   <Icon
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      key === 'breached'
-                        ? 'text-red-500'
-                        : key === 'waiting'
-                        ? 'text-amber-500'
-                        : key === 'resolved'
-                        ? 'text-emerald-500'
+                      key === 'breached' && count > 0
+                        ? 'text-[var(--semantic-critical-fg)]'
                         : isActive
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : 'text-[var(--muted)]'
+                        ? 'text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-muted)]'
                     }`}
                   />
                   <span className="truncate">{label}</span>
                 </div>
-                <span
-                  className={`font-mono text-[11px] px-1.5 py-0.2 rounded ${
-                    isActive
-                      ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold'
-                      : 'text-[var(--muted)]'
-                  }`}
-                >
+                <span className="font-mono tabular-nums text-[12px] text-[var(--ink-muted)] shrink-0">
                   {count}
                 </span>
               </button>
@@ -133,91 +158,81 @@ export const LeftRail: React.FC<LeftRailProps> = ({
         </nav>
       </div>
 
-      {/* Severity Tiers Section */}
-      <div className="px-3 pt-2 pb-3 border-t border-[var(--border)]">
-        <div className="flex items-center justify-between px-2 mb-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] font-mono">
-            SLA Severity Tiers
+      {/* Severity Section */}
+      <div className="px-2.5 py-2 border-t border-[var(--border-hairline)]">
+        <div className="flex items-center justify-between px-2 mb-1.5">
+          <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+            Severity
           </span>
           {priorityFilter && (
             <button
               type="button"
               onClick={() => onPriorityChange(null)}
-              className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer font-mono"
+              className="text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
-              <X className="w-2.5 h-2.5" /> Clear
+              Clear
             </button>
           )}
         </div>
 
         <div className="flex flex-col gap-0.5">
-          {priorities.map(({ value, label, count, dot, icon: Icon }) => {
+          {priorities.map(({ value, label, count, dot }) => {
             const isSelected = priorityFilter === value;
             return (
               <button
                 key={value}
                 type="button"
                 onClick={() => onPriorityChange(isSelected ? null : value)}
-                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-all text-left cursor-pointer ${
+                className={`h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors flex items-center justify-between gap-2 text-left cursor-pointer ${
                   isSelected
-                    ? 'bg-[var(--surface)] font-semibold text-[var(--content)] border border-[var(--border)] shadow-xs'
-                    : 'text-[var(--muted)] hover:text-[var(--content)] hover:bg-[var(--surface)]/50'
+                    ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
                 }`}
-                title={`Filter by ${label} priority (${label === 'Critical' ? '120m FR / 540m RES' : label === 'Medium' ? '270m FR / 1620m RES' : '540m FR / 2700m RES'})`}
               >
-                <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${dot}`} />
-                  <span>{label}</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+                  <span className="truncate">{label}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[11px] text-[var(--muted)]">{count}</span>
-                  {isSelected && (
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-bold">Active</span>
-                  )}
-                </div>
+                <span className="font-mono tabular-nums text-[12px] text-[var(--ink-muted)] shrink-0">
+                  {count}
+                </span>
               </button>
             );
           })}
-        </div>
-
-        <div className="mt-2 px-2 text-[10px] text-[var(--muted)] font-mono leading-tight">
-          3-tier deterministic policy (Critical, Medium, Low).
         </div>
       </div>
 
       <div className="flex-1" />
 
-      {/* Rail Footer: Reset Demo (Lead Only) & Keyboard Shortcuts */}
-      <div className="p-3 border-t border-[var(--border)] flex flex-col gap-1.5 bg-[var(--surface)]">
+      {/* Pinned Footer */}
+      <div className="p-2.5 border-t border-[var(--border-hairline)] flex flex-col gap-0.5">
         {isLead && (
           <button
             type="button"
             onClick={() => {
-              if (onOpenResetModal) {
-                onOpenResetModal();
-              } else {
-                resetDemo.mutate();
-              }
+              if (onOpenResetModal) onOpenResetModal();
+              else resetDemo.mutate();
             }}
             disabled={resetDemo.isPending}
-            className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-md text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-900 cursor-pointer"
-            title="Reset canonical demo data (Meera Krishnan - Lead)"
+            className="h-8 px-2.5 rounded-md text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--semantic-critical-fg)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-2 text-left cursor-pointer"
           >
-            <RotateCcw className={`w-3.5 h-3.5 ${resetDemo.isPending ? 'animate-spin' : ''}`} />
-            <span>{resetDemo.isPending ? 'Resetting…' : 'Reset Canonical Data'}</span>
+            <RotateCcw className={`w-3.5 h-3.5 shrink-0 ${resetDemo.isPending ? 'animate-spin' : ''}`} />
+            <span className="truncate">
+              {resetDemo.isPending ? 'Resetting…' : 'Reset Demo Data'}
+            </span>
           </button>
         )}
 
         <button
           type="button"
           onClick={onShowShortcuts}
-          className="flex items-center justify-between w-full px-2.5 py-1.5 rounded-md text-xs font-medium text-[var(--muted)] hover:text-[var(--content)] hover:bg-[var(--surface-subtle)] transition-colors border border-transparent hover:border-[var(--border)] cursor-pointer"
+          className="h-8 px-2.5 rounded-md text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between cursor-pointer"
         >
           <div className="flex items-center gap-2">
-            <HelpCircle className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
             <span>Shortcuts</span>
           </div>
-          <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-[var(--surface-subtle)] text-[var(--muted)] rounded border border-[var(--border)]">
+          <kbd className="font-mono text-[11px] text-[var(--ink-muted)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded px-1.5 py-0.2 leading-none">
             ?
           </kbd>
         </button>

@@ -6,49 +6,58 @@ interface KeyboardShortcutsLegendProps {
 }
 
 const shortcuts = [
-  { key: 'J', description: 'Next ticket in list' },
-  { key: 'K', description: 'Previous ticket in list' },
-  { key: 'R', description: 'Switch to Public Reply tab' },
-  { key: 'N', description: 'Switch to Internal Note tab' },
-  { key: '?', description: 'Toggle this keyboard shortcuts help' },
+  { key: '⌘K', description: 'Open command menu' },
+  { key: 'J', description: 'Next ticket in queue' },
+  { key: 'K', description: 'Previous ticket in queue' },
+  { key: 'R', description: 'Switch to Public Reply' },
+  { key: 'N', description: 'Switch to Internal Note' },
+  { key: '?', description: 'Toggle keyboard shortcuts' },
 ];
 
 export const KeyboardShortcutsLegend: React.FC<KeyboardShortcutsLegendProps> = ({ onClose }) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-xl shadow-2xl w-[380px] overflow-hidden"
-        onClick={e => e.stopPropagation()}
+        className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl w-full max-w-[380px] overflow-hidden"
+        style={{ boxShadow: 'var(--elevated-shadow)' }}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E7EB]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-hairline)]">
           <div className="flex items-center gap-2">
-            <Keyboard className="w-4 h-4 text-[#2563EB]" />
-            <h2 className="text-sm font-semibold text-[#0F172A]">Keyboard Shortcuts</h2>
+            <Keyboard className="w-4 h-4 text-[var(--ink-secondary)]" />
+            <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+              Keyboard Shortcuts
+            </h2>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-md transition-colors">
-            <X className="w-4 h-4 text-[#475569]" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 hover:bg-[var(--bg-subtle)] rounded-md transition-colors text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            aria-label="Close shortcuts"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-2">
+        <div className="p-4 space-y-1.5">
           {shortcuts.map(({ key, description }) => (
-            <div key={key} className="flex items-center justify-between py-1.5">
-              <span className="text-sm text-[#475569]">{description}</span>
-              <kbd className="font-mono text-xs font-semibold bg-[#F1F5F9] border border-[#CBD5E1] text-[#475569] px-2.5 py-1 rounded-md shadow-[inset_0_-1px_0_#CBD5E1]">
+            <div
+              key={key}
+              className="flex items-center justify-between py-1.5 px-1 text-[13px]"
+            >
+              <span className="text-[var(--ink-secondary)]">{description}</span>
+              <kbd className="font-mono text-[11px] font-medium bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--ink-primary)] px-2 py-0.5 rounded">
                 {key}
               </kbd>
             </div>
           ))}
         </div>
 
-        <div className="px-5 py-3 bg-[#F8FAFC] border-t border-[#E5E7EB] text-center">
-          <p className="text-[11px] text-[#94A3B8]">
-            Press <kbd className="font-mono font-semibold bg-white border border-[#E5E7EB] px-1 rounded">?</kbd> or click anywhere outside to close
-          </p>
+        <div className="px-5 py-2.5 bg-[var(--bg-canvas)] border-t border-[var(--border-hairline)] text-center text-[11px] text-[var(--ink-muted)]">
+          Press <kbd className="font-mono">?</kbd> anytime to toggle
         </div>
       </div>
     </div>

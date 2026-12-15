@@ -5,7 +5,7 @@ interface AvatarProps {
   name: string;
   initials?: string;
   color?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
 }
 
@@ -16,20 +16,31 @@ export const Avatar: React.FC<AvatarProps> = ({
   size = 'md',
   className = '',
 }) => {
-  const computedInitials = initials || (name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?');
+  const computedInitials =
+    initials ||
+    (name
+      ? name
+          .trim()
+          .split(/\s+/)
+          .map((n) => n[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
+      : '?');
   const bgColor = color || stringToColor(name || 'User');
 
   const sizeClasses = {
-    sm: 'w-6 h-6 text-xs',
-    md: 'w-8 h-8 text-xs',
-    lg: 'w-10 h-10 text-sm font-medium',
+    xs: 'w-5 h-5 text-[10px]',
+    sm: 'w-6 h-6 text-[11px]',
+    md: 'w-7 h-7 text-[11px]',
+    lg: 'w-9 h-9 text-[12px]',
   };
 
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-full font-semibold select-none flex-shrink-0 text-slate-800 ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-full font-medium select-none shrink-0 text-white ${sizeClasses[size]} ${className}`}
       style={{ backgroundColor: bgColor }}
-      title={name}
+      aria-label={name}
     >
       {computedInitials}
     </div>

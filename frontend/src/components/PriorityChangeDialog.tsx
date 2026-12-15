@@ -11,7 +11,10 @@ interface PriorityChangeDialogProps {
   onClose: () => void;
 }
 
-export const PriorityChangeDialog: React.FC<PriorityChangeDialogProps> = ({ ticket, onClose }) => {
+export const PriorityChangeDialog: React.FC<PriorityChangeDialogProps> = ({
+  ticket,
+  onClose,
+}) => {
   const { agentId } = usePersona();
   const changePriority = useChangePriority(ticket.ticketKey);
   const [selected, setSelected] = useState<TicketPriority>(ticket.priority);
@@ -35,85 +38,104 @@ export const PriorityChangeDialog: React.FC<PriorityChangeDialogProps> = ({ tick
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-[var(--surface)] text-[var(--foreground)] border border-[var(--border)] rounded-xl shadow-2xl w-[480px] max-h-[90vh] overflow-y-auto p-6 transition-colors">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-[var(--foreground)]">Change Priority</h2>
-          <button onClick={onClose} className="p-1 hover:bg-[var(--surface-subtle)] rounded-md transition-colors text-[var(--muted)] hover:text-[var(--foreground)]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-hairline)] rounded-xl w-full max-w-[460px] p-6 space-y-4"
+        style={{ boxShadow: 'var(--elevated-shadow)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">
+            Change Ticket Priority
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 hover:bg-[var(--bg-subtle)] rounded-md transition-colors text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            aria-label="Close modal"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* SLA recalculation warning */}
-        <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg mb-4 text-amber-600 dark:text-amber-400">
-          <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-          <div className="text-xs">
-            <p className="font-semibold mb-0.5">SLA will be recalculated</p>
-            <p className="opacity-90">Elapsed business time is strictly preserved. New SLA targets apply deterministically going forward.</p>
+        <div className="flex items-start gap-2.5 p-3 bg-[var(--semantic-warning-bg)] border border-[var(--semantic-warning-border)] rounded-lg text-[var(--semantic-warning-fg)]">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="text-[12px] leading-relaxed">
+            <div className="font-medium">Elapsed SLA time is preserved</div>
+            <div className="opacity-90 mt-0.5">
+              Changing priority recalculates targets from existing elapsed business minutes.
+            </div>
           </div>
         </div>
 
-        {/* Priority selection */}
-        <div className="mb-4">
-          <div className="text-xs font-semibold text-[var(--muted)] mb-2">Select new priority:</div>
-          <div className="flex gap-2">
-            {priorities.map(({ value, label }) => (
-              <button
-                key={value}
-                onClick={() => setSelected(value)}
-                className={`flex-1 py-2.5 px-3 rounded-lg border-2 text-xs font-semibold transition-all ${
-                  selected === value
-                    ? `${getPriorityColors(value)} border-current`
-                    : 'border-[var(--border)] text-[var(--muted)] hover:border-[var(--foreground)]'
-                }`}
-              >
-                {label}
-                {value === ticket.priority && (
-                  <span className="block text-[9px] font-normal opacity-70 mt-0.5">current</span>
-                )}
-              </button>
-            ))}
+        <div>
+          <div className="text-[12px] font-medium text-[var(--ink-secondary)] mb-2">
+            Target priority
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {priorities.map(({ value, label }) => {
+              const active = selected === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSelected(value)}
+                  className={`py-2 px-3 rounded-lg border text-[13px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? getPriorityColors(value)
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <div>{label}</div>
+                  {value === ticket.priority && (
+                    <div className="text-[11px] opacity-70 font-normal">Current</div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* SLA comparison */}
         {isChanged && (
-          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-3 mb-4">
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)] mb-2">
+          <div className="bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg p-3">
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-muted)] mb-2">
               SLA Target Comparison
             </div>
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 text-[12px]">
               <div>
-                <div className="text-[var(--muted)] mb-1">Current ({ticket.priority})</div>
-                <div className="font-mono text-[var(--foreground)]">
+                <div className="text-[var(--ink-muted)] mb-1">Current ({ticket.priority})</div>
+                <div className="font-mono tabular-nums text-[var(--ink-secondary)]">
                   <div>FR: {formatMinutes(currentTargets.firstResponseMinutes)}</div>
-                  <div>Res: {formatMinutes(currentTargets.resolutionMinutes)}</div>
+                  <div>RES: {formatMinutes(currentTargets.resolutionMinutes)}</div>
                 </div>
               </div>
               <div>
-                <div className="text-blue-600 dark:text-blue-400 mb-1 font-medium">New ({selected})</div>
-                <div className="font-mono text-blue-600 dark:text-blue-400 font-semibold">
+                <div className="text-[var(--ink-primary)] mb-1 font-medium">New ({selected})</div>
+                <div className="font-mono tabular-nums text-[var(--ink-primary)] font-medium">
                   <div>FR: {formatMinutes(newTargets.firstResponseMinutes)}</div>
-                  <div>Res: {formatMinutes(newTargets.resolutionMinutes)}</div>
+                  <div>RES: {formatMinutes(newTargets.resolutionMinutes)}</div>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Actions */}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] border border-[var(--border)] rounded-md hover:bg-[var(--surface-subtle)] transition-colors"
+            className="h-9 px-3.5 text-[13px] font-medium text-[var(--ink-secondary)] border border-[var(--border-hairline)] rounded-md hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleConfirm}
             disabled={!isChanged || changePriority.isPending}
-            className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors disabled:opacity-40"
+            className="h-9 px-4 text-[13px] font-medium bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] rounded-md transition-colors disabled:opacity-40 cursor-pointer"
           >
             {changePriority.isPending ? 'Updating…' : 'Confirm Change'}
           </button>

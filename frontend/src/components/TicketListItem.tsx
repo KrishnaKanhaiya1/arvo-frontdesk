@@ -1,7 +1,7 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
 import type { TicketSummary } from '../types/contracts';
-import { getPriorityColors } from '../lib/utils';
+import { getPriorityDotColor } from '../lib/utils';
 import { SLABadge } from './SLABadge';
 import { Avatar } from './Avatar';
 
@@ -15,70 +15,63 @@ export const TicketListItem: React.FC<TicketListItemProps> = ({ ticket, isSelect
   return (
     <div
       onClick={onSelect}
-      className={`py-3 px-3.5 cursor-pointer border-b border-[var(--border)] transition-all relative ${
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={`px-3.5 py-3 border-b border-[var(--border-hairline)] cursor-pointer relative transition-colors ${
         isSelected
-          ? 'bg-[var(--surface-subtle)] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.15)] z-10'
-          : 'bg-[var(--surface)] hover:bg-[var(--surface-subtle)]/70'
+          ? 'bg-[var(--bg-selected)]'
+          : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
       }`}
     >
-      {/* Active selection accent line */}
+      {/* Subtle 2px selection indicator */}
       {isSelected && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-600 rounded-r-sm" />
+        <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-[var(--ink-primary)]" />
       )}
 
-      {/* Row 1: Key + Priority + SLA Badge */}
-      <div className="flex items-center gap-1.5 mb-1.5">
-        <span className="font-mono text-[11px] font-bold text-[var(--content)] bg-[var(--surface-subtle)] px-1.5 py-0.5 rounded border border-[var(--border)]">
+      {/* Row 1: Mono key + 6px severity dot + compact SLA badge */}
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="font-mono tabular-nums text-[11.5px] font-medium text-[var(--ink-secondary)]">
           {ticket.ticketKey}
         </span>
         <span
-          className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${getPriorityColors(
-            ticket.priority
-          )}`}
-        >
-          {ticket.priority}
-        </span>
-        <div className="ml-auto flex items-center gap-1" title="FR: First Response Target · RES: Resolution Target">
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${getPriorityDotColor(ticket.priority)}`}
+          aria-label={`Priority ${ticket.priority.toLowerCase()}`}
+        />
+        <div className="ml-auto shrink-0">
           <SLABadge sla={ticket.sla} size="sm" />
         </div>
       </div>
 
-      {/* Row 2: Subject */}
-      <div className="text-[13px] font-semibold text-[var(--content)] truncate leading-tight mb-1.5">
+      {/* Row 2: Subject title */}
+      <div className="text-[13.5px] font-medium text-[var(--ink-primary)] leading-[1.35] line-clamp-2 mb-1.5">
         {ticket.subject}
       </div>
 
-      {/* Row 3: Customer Details, Assignee, Internal Notes Lock */}
-      <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
-        <span className="truncate max-w-[110px] font-medium text-[var(--content)]" title={ticket.customerName}>
-          {ticket.customerName}
-        </span>
-        <span className="text-[var(--border)]">·</span>
-        <span className="truncate max-w-[90px] text-[var(--muted)]" title={ticket.customerCompany}>
-          {ticket.customerCompany}
-        </span>
+      {/* Row 3: Customer · Company + tiny 20px assignee avatar */}
+      <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--ink-muted)]">
+        <div className="truncate min-w-0">
+          <span className="text-[var(--ink-secondary)]">{ticket.customerName}</span>
+          <span className="mx-1">·</span>
+          <span>{ticket.customerCompany}</span>
+        </div>
 
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {ticket.hasInternalNotes && (
-            <span
-              title="Contains confidential internal team notes (Protected by INC-0304)"
-              className="p-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400"
-            >
-              <Lock className="w-2.5 h-2.5" />
-            </span>
+            <Lock
+              className="w-3 h-3 text-[var(--internal-note-accent)]"
+              aria-label="Contains internal team notes"
+            />
           )}
-
           {ticket.assigneeName ? (
-            <div className="flex items-center gap-1 bg-[var(--surface-subtle)] px-1.5 py-0.5 rounded border border-[var(--border)]">
-              <Avatar name={ticket.assigneeName} size="sm" />
-              <span className="truncate max-w-[70px] text-[10px] font-medium text-[var(--content)]">
-                {ticket.assigneeName.split(' ')[0]}
-              </span>
-            </div>
+            <Avatar name={ticket.assigneeName} size="xs" />
           ) : (
-            <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">
-              Unassigned
-            </span>
+            <span className="text-[11px] font-medium text-[var(--ink-muted)]">Unassigned</span>
           )}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 interface ResetConfirmModalProps {
   isOpen: boolean;
@@ -17,36 +17,36 @@ export const ResetConfirmModal: React.FC<ResetConfirmModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-100">
-      <div 
-        className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl p-6 overflow-hidden"
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl p-6 space-y-4"
+        style={{ boxShadow: 'var(--elevated-shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start gap-3.5 mb-4">
-          <div className="p-2.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex-shrink-0">
-            <RotateCcw className="w-5 h-5" />
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[var(--semantic-critical-bg)] text-[var(--semantic-critical-fg)] border border-[var(--semantic-critical-border)] flex items-center justify-center shrink-0">
+            <RotateCcw className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-[var(--content)] font-['Archivo',sans-serif]">
-              Reset Canonical Demo Data?
+            <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">
+              Reset canonical demo data?
             </h3>
-            <p className="text-xs text-[var(--muted)] mt-1 leading-relaxed">
-              This will restore all canonical tickets (ARV-101 through ARV-108), reset SLA timers, and re-establish the immutable PostgreSQL audit triggers safely in-process.
+            <p className="text-[13px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
+              Restores ARV-101 through ARV-108, resets simulated time, and clears temporary test
+              records while preserving PostgreSQL audit triggers.
             </p>
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-200 text-xs mb-5 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
-          <span>Any newly created test tickets will be cleared and restored to the canonical story baseline.</span>
-        </div>
-
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border)]">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-hairline)]">
           <button
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--muted)] hover:text-[var(--content)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+            className="h-9 px-3.5 rounded-md border border-[var(--border-hairline)] text-[13px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -54,7 +54,7 @@ export const ResetConfirmModal: React.FC<ResetConfirmModalProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={isPending}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-500/25 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-9 px-3.5 rounded-md text-[13px] font-medium bg-[var(--semantic-critical-dot)] hover:opacity-90 text-white transition-opacity flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <RotateCcw className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`} />
             <span>{isPending ? 'Restoring…' : 'Confirm Reset'}</span>

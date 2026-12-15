@@ -1,86 +1,80 @@
 import React, { useState } from 'react';
-import { Plus, Sun, Moon } from 'lucide-react';
-import { useSystemClock } from '../hooks/useTickets';
+import { Plus, Sun, Moon, Search } from 'lucide-react';
 import { DemoClockPopover } from './DemoClockPopover';
 import { PersonaSwitcher } from './PersonaSwitcher';
 import { NewTicketDialog } from './NewTicketDialog';
+import { BrandMark } from './BrandMark';
 import { useTheme } from '../hooks/useTheme';
 
-export const TopBar: React.FC = () => {
-  const { data: clock } = useSystemClock();
+interface TopBarProps {
+  onOpenCommandPalette?: () => void;
+  clockOpen?: boolean;
+  onClockOpenChange?: (open: boolean) => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  onOpenCommandPalette,
+  clockOpen,
+  onClockOpenChange,
+}) => {
   const { theme, toggleTheme } = useTheme();
   const [showNewTicket, setShowNewTicket] = useState(false);
 
-  const isBusinessHours = clock?.isBusinessHours;
-
   return (
     <>
-      <header className="h-[54px] flex-shrink-0 flex items-center px-4 gap-3 bg-[var(--surface)] border-b border-[var(--border)] shadow-[var(--card-shadow)] z-20 transition-colors">
-        {/* Brand Logo + Badge */}
-        <div className="flex items-center gap-2.5 flex-shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm font-bold text-sm">
-            A
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5 leading-none">
-              <span className="text-[13px] font-bold text-[var(--content)] tracking-tight font-['Archivo',sans-serif]">ARVO</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 font-mono">
-                Frontdesk
-              </span>
-            </div>
-            <span className="text-[10px] text-[var(--muted)] font-mono leading-none mt-1 hidden sm:inline">Enterprise SLA Core</span>
-          </div>
+      <header className="h-12 shrink-0 flex items-center px-4 gap-3 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] z-20">
+        {/* Left: Minimal Brand */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <BrandMark size="sm" />
+          <span className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)] whitespace-nowrap">
+            Arvo Frontdesk
+          </span>
         </div>
 
-        {/* Vertical divider */}
-        <div className="h-5 w-[1px] bg-[var(--border)] mx-1 hidden sm:block" />
+        <div className="h-4 w-px bg-[var(--border-hairline)] hidden sm:block shrink-0" />
 
-        {/* Business Hours Status Indicator */}
-        <div
-          className={`hidden md:flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium border transition-colors whitespace-nowrap flex-shrink-0 ${
-            isBusinessHours
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-              : 'bg-[var(--surface-subtle)] text-[var(--muted)] border-[var(--border)]'
-          }`}
-          title={isBusinessHours ? 'Business Hours Active (09:30–18:30 IST)' : 'Outside Business Hours · Clocks Paused'}
-        >
-          <span className="relative flex h-2 w-2">
-            {isBusinessHours && (
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-            )}
-            <span
-              className={`relative inline-flex rounded-full h-2 w-2 ${
-                isBusinessHours ? 'bg-emerald-600' : 'bg-slate-400'
-              }`}
-            ></span>
-          </span>
-          <span className="font-medium whitespace-nowrap hidden lg:inline">
-            {isBusinessHours ? 'IST Business Hours Active' : 'Off-Hours · Clocks Paused'}
-          </span>
-          <span className="font-medium whitespace-nowrap lg:hidden">
-            {isBusinessHours ? '09:30–18:30 IST' : 'Clocks Paused'}
-          </span>
-          <span className="text-[10px] text-[var(--muted)] font-mono hidden xl:inline whitespace-nowrap">09:30–18:30 IST</span>
+        {/* Center-Left: Compact Interactive Demo Clock Pill */}
+        <div className="hidden sm:flex items-center shrink-0 max-w-[240px]">
+          <DemoClockPopover externalOpen={clockOpen} onExternalOpenChange={onClockOpenChange} />
         </div>
 
-        {/* Center space */}
-        <div className="flex-1 min-w-[8px]" />
+        <div className="flex-1 min-w-2" />
 
-        {/* Simulation Clock Controls + New Ticket CTA */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <DemoClockPopover />
+        {/* Right Controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              className="h-8 px-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-selected)] text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              aria-label="Open command palette"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="font-mono text-[11px] text-[var(--ink-muted)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded px-1 py-0.2 leading-none">
+                ⌘K
+              </kbd>
+            </button>
+          )}
 
           <button
+            type="button"
             onClick={() => setShowNewTicket(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all whitespace-nowrap flex-shrink-0 cursor-pointer"
+            className="h-8 px-3 rounded-md bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[13px] font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span className="hidden sm:inline">New Ticket</span>
+            <Plus className="w-3.5 h-3.5 stroke-[2]" />
+            <span>New Ticket</span>
           </button>
-        </div>
 
-        {/* Persona Switcher Pill */}
-        <div className="pl-1 border-l border-[var(--border)] flex-shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="h-8 w-8 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors flex items-center justify-center cursor-pointer"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           <PersonaSwitcher />
         </div>
       </header>
